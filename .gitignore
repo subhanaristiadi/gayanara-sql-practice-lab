@@ -17,3 +17,5 @@ reference_results/
 *.log
 .DS_Store
 Thumbs.db
+
+run_gayanara_server.bat
