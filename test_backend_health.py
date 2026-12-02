@@ -3,7 +3,19 @@
 import subprocess
 from pathlib import Path
 
-from test_validation_contract import extract_function
+HEALTH_BLOCK_START = "let backendHealthVersion = 0;"
+HEALTH_BLOCK_END = "function init() {"
+
+
+def extract_health_block(source: str) -> str:
+    """Return the INIT section of index.html that holds the connection banner code.
+
+    It is taken from the real source, so these checks cannot drift from the code
+    that ships: the retry helpers and status constants come along automatically.
+    """
+    start = source.index(HEALTH_BLOCK_START)
+    end = source.index(HEALTH_BLOCK_END, start)
+    return source[start:end]
 
 
 def main():
@@ -13,19 +25,32 @@ const assert = require('node:assert/strict');
 const elements = {health: {}, retryConnectionBtn: {hidden: true}};
 const document = {getElementById: id => elements[id]};
 const getBackendBase = () => 'https://example.invalid';
-let backendHealthVersion = 0;
 let fetch;
 """
-    for name in ("markBackendConnected", "checkBackendHealth"):
-        prefix = "async " if "async function " + name + "(" in source else ""
-        harness += prefix + extract_function(source, name) + "\n"
+    harness += extract_health_block(source) + "\n"
     harness += """
 (async () => {
+  // The real backoff waits 2-4 seconds between attempts; collapse it here.
+  const realSetTimeout = setTimeout;
+  globalThis.setTimeout = (fn) => realSetTimeout(fn, 0);
+
   fetch = async () => { throw new Error('Network unavailable'); };
   await checkBackendHealth();
   assert.equal(elements.retryConnectionBtn.hidden, false);
   assert.match(elements.health.textContent, /Connection not confirmed/);
   console.log('PASS failed health request offers a retry');
+
+  let coldStartAttempts = 0;
+  fetch = async () => {
+    coldStartAttempts += 1;
+    if (coldStartAttempts < 3) throw new Error('Failed to fetch');
+    return {ok: true, json: async () => ({status: 'ok'})};
+  };
+  await checkBackendHealth();
+  assert.equal(coldStartAttempts, 3);
+  assert.equal(elements.health.className, 'health connected');
+  assert.equal(elements.retryConnectionBtn.hidden, true);
+  console.log('PASS a sleeping API recovers through retries instead of reporting failure');
 
   fetch = async () => ({ok: false, json: async () => ({status: 'error'})});
   await checkBackendHealth();
