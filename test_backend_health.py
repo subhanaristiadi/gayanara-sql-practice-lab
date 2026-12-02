@@ -26,31 +26,56 @@ const elements = {health: {}, retryConnectionBtn: {hidden: true}};
 const document = {getElementById: id => elements[id]};
 const getBackendBase = () => 'https://example.invalid';
 let fetch;
+let now = 0;
+const performance = {now: () => now};
 """
     harness += extract_health_block(source) + "\n"
     harness += """
 (async () => {
-  // The real backoff waits 2-4 seconds between attempts; collapse it here.
+  // Advance a virtual monotonic clock instead of waiting minutes per scenario.
+  // Request timeouts still abort pending requests, and completed ones are cleared.
   const realSetTimeout = setTimeout;
-  globalThis.setTimeout = (fn) => realSetTimeout(fn, 0);
+  globalThis.setTimeout = (fn, ms) => realSetTimeout(() => { now += ms; fn(); }, 0);
+  delay = async ms => { now += ms; };
 
-  fetch = async () => { throw new Error('Network unavailable'); };
-  await checkBackendHealth();
-  assert.equal(elements.retryConnectionBtn.hidden, false);
-  assert.match(elements.health.textContent, /Connection not confirmed/);
-  console.log('PASS failed health request offers a retry');
-
+  const wakeAt = now + 60000;
   let coldStartAttempts = 0;
   fetch = async () => {
-    coldStartAttempts += 1;
-    if (coldStartAttempts < 3) throw new Error('Failed to fetch');
+    coldStartAttempts++;
+    if (now < wakeAt) return {ok: false, status: 503, json: async () => { throw new SyntaxError('HTML startup page'); }};
     return {ok: true, json: async () => ({status: 'ok'})};
   };
   await checkBackendHealth();
-  assert.equal(coldStartAttempts, 3);
   assert.equal(elements.health.className, 'health connected');
   assert.equal(elements.retryConnectionBtn.hidden, true);
-  console.log('PASS a sleeping API recovers through retries instead of reporting failure');
+  assert.ok(coldStartAttempts > 4);
+  console.log('PASS fast 503 responses do not exhaust retries before a 60-second cold start');
+
+  const corsWakeAt = now + 60000;
+  fetch = async () => {
+    if (now < corsWakeAt) throw new TypeError('Failed to fetch');
+    return {ok: true, json: async () => ({status: 'ok'})};
+  };
+  await checkBackendHealth();
+  assert.equal(elements.health.className, 'health connected');
+  console.log('PASS transient network/CORS startup failures recover automatically');
+
+  const failureStart = now;
+  fetch = async () => { throw new Error('Network unavailable'); };
+  await checkBackendHealth();
+  assert.equal(elements.retryConnectionBtn.hidden, false);
+  assert.match(elements.health.textContent, /Connection unavailable/);
+  assert.equal(now - failureStart, 120000);
+  console.log('PASS persistent failure stops after two minutes and offers a retry');
+
+  const timeoutStart = now;
+  fetch = (_url, {signal}) => new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('Request timed out')), {once: true});
+  });
+  await checkBackendHealth();
+  assert.equal(elements.health.className, 'health unavailable');
+  assert.equal(now - timeoutStart, 120000);
+  console.log('PASS hanging requests are aborted within the overall deadline');
 
   fetch = async () => ({ok: false, json: async () => ({status: 'error'})});
   await checkBackendHealth();
@@ -79,16 +104,18 @@ let fetch;
   assert.equal(elements.retryConnectionBtn.hidden, true);
   console.log('PASS late health failure cannot overwrite a successful query');
 
-  let resolveOldCheck;
-  fetch = () => new Promise(resolve => { resolveOldCheck = resolve; });
-  const older = checkBackendHealth();
-  fetch = async () => { throw new Error('Latest connection failed'); };
-  await checkBackendHealth();
-  resolveOldCheck({ok: true, json: async () => ({status: 'ok'})});
-  await older;
-  assert.equal(elements.health.className, 'health unavailable');
-  assert.equal(elements.retryConnectionBtn.hidden, false);
-  console.log('PASS latest check wins when health requests complete out of order');
+  let resolveCheck;
+  let requests = 0;
+  fetch = () => { requests++; return new Promise(resolve => { resolveCheck = resolve; }); };
+  const first = checkBackendHealth();
+  const second = checkBackendHealth();
+  assert.equal(first, second);
+  assert.equal(requests, 1);
+  resolveCheck({ok: true, json: async () => ({status: 'ok'})});
+  await first;
+  assert.equal(elements.health.className, 'health connected');
+  assert.equal(elements.retryConnectionBtn.hidden, true);
+  console.log('PASS repeated checks share one request without resetting the startup window');
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
     subprocess.run(["node", "-"], input=harness, encoding="utf-8", check=True)

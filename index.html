@@ -1999,25 +1999,27 @@ function resetAllProgress() {
    ============================================================ */
 let backendHealthVersion = 0;
 let backendConnected = false;
+let backendHealthPending = null;
 
-// A Render free instance sleeps after ~15 minutes without traffic, and the first
-// request that wakes it can take 30-60+ seconds, or briefly answer 502/503 while
-// the instance boots. So retry the health check instead of failing on one attempt.
-const HEALTH_PLAN = [
-  { timeout: 45000, waitBefore: 0 },   // The first try is also what wakes the API.
-  { timeout: 20000, waitBefore: 2000 },
-  { timeout: 20000, waitBefore: 3000 },
-  { timeout: 15000, waitBefore: 4000 }
-];
+// Fast 502/503/CORS failures must not exhaust all retries before the API wakes.
+// Use elapsed time, not a fixed attempt count, to allow a full startup window.
+const HEALTH_RETRY_WINDOW_MS = 120000;
+const HEALTH_RETRY_DELAY_MS = 5000;
 
-function healthTimeoutSignal(ms) {
-  // AbortSignal.timeout() is missing in older browsers; fall back to a controller.
-  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-    return AbortSignal.timeout(ms);
-  }
+async function fetchBackendHealth(timeout) {
   const controller = new AbortController();
-  setTimeout(() => controller.abort(), ms);
-  return controller.signal;
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await fetch(getBackendBase() + "/health", {
+      signal: controller.signal,
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error("health returned HTTP " + response.status);
+    const data = await response.json();
+    if (data.status !== "ok") throw new Error("Database health check is not ready");
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function delay(ms) {
@@ -2041,39 +2043,47 @@ function markBackendConnected() {
   showHealthStatus("● PostgreSQL connected", "health connected", false);
 }
 
-async function checkBackendHealth() {
+function checkBackendHealth() {
+  // Retry clicks, tab switches, and online events share the active check.
+  if (backendHealthPending) return backendHealthPending;
+  backendHealthPending = runBackendHealthCheck().finally(() => {
+    backendHealthPending = null;
+  });
+  return backendHealthPending;
+}
+
+async function runBackendHealthCheck() {
   const version = ++backendHealthVersion;
+  const deadline = performance.now() + HEALTH_RETRY_WINDOW_MS;
   backendConnected = false;
   showHealthStatus("Connecting to API and database…", "health", false);
   let lastProblem = "network error";
-  for (let i = 0; i < HEALTH_PLAN.length; i++) {
-    const plan = HEALTH_PLAN[i];
-    if (plan.waitBefore) await delay(plan.waitBefore);
+  let attempts = 0;
+  while (performance.now() < deadline) {
     if (version !== backendHealthVersion) return;   // A query succeeded meanwhile.
-    if (i > 0) {
+    if (attempts > 0) {
       showHealthStatus(
-        "Waking the API and database… (attempt " + (i + 1) + "/" + HEALTH_PLAN.length + ")",
+        "Waiting for API and database to wake… (up to 2 minutes)",
         "health",
         false
       );
     }
+    attempts++;
     try {
-      const response = await fetch(getBackendBase() + "/health", {signal: healthTimeoutSignal(plan.timeout)});
-      const data = await response.json();
-      if (!response.ok || data.status !== "ok") {
-        throw new Error("health returned HTTP " + response.status);
-      }
+      await fetchBackendHealth(Math.min(30000, Math.ceil(deadline - performance.now())));
       if (version !== backendHealthVersion) return;
       markBackendConnected();
       return;
     } catch (err) {
       lastProblem = err && err.message ? err.message : String(err);
     }
+    if (version !== backendHealthVersion) return;
+    const remaining = deadline - performance.now();
+    if (remaining > 0) await delay(Math.min(HEALTH_RETRY_DELAY_MS, remaining));
   }
   if (version !== backendHealthVersion) return;
-  // Only report a real failure after every retry has run out.
-  console.warn("Health check failed after " + HEALTH_PLAN.length + " attempts:", lastProblem);
-  showHealthStatus("Connection not confirmed · please retry", "health unavailable", true);
+  console.warn("Health check failed after " + attempts + " attempts:", lastProblem);
+  showHealthStatus("Connection unavailable · retry or check your network", "health unavailable", true);
 }
 
 function init() {
@@ -2091,6 +2101,9 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   if (backendConnected) return;
   checkBackendHealth();
+});
+window.addEventListener("online", () => {
+  if (!backendConnected) checkBackendHealth();
 });
 </script>
 </body>
