@@ -25,8 +25,10 @@ The services are hosted separately: GitHub Pages serves the frontend, Render run
 - Automatic comparison of submitted exercise answers with reference results.
 - Browser-based saving for answers, notes, and progress.
 - Import and export of progress as JSON.
+- A dark mode toggle in the header.
+- A business-question language switch (English / Bahasa Indonesia) on each exercise and topic page.
 
-Progress is stored in your browser's local storage. It is not synced between devices or browsers.
+Progress is stored in your browser's local storage. It is not synced between devices or browsers. The theme and question-language preferences are saved separately from progress, so exporting, importing, or resetting progress leaves them unchanged.
 
 ## Technology
 
