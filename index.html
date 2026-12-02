@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gayanara SQL Practice Lab</title>
+<script>
+// Apply the saved theme before the stylesheet paints, so a dark-mode learner
+// never sees a flash of the light theme on load.
+const themeKey = "gayanara-theme";
+try {
+  if (localStorage.getItem(themeKey) === "dark") {
+    document.documentElement.dataset.theme = "dark";
+  }
+} catch (e) { /* Browser storage can be unavailable; keep the light theme. */ }
+</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,9 +22,12 @@
     <small>Cloud SQL learning · PostgreSQL on Neon</small>
     <small class="dataset-source">Dataset Source: <a href="https://ngulikdata.com/datasets/gayanara" target="_blank" rel="noopener noreferrer">Ngulikdata</a></small>
   </div>
-  <div class="connection-status">
-    <span id="health" class="health" role="status">Checking API and database…</span>
-    <button id="retryConnectionBtn" class="connection-retry" type="button" onclick="checkBackendHealth()" hidden>Retry connection</button>
+  <div class="header-tools">
+    <div class="connection-status">
+      <span id="health" class="health" role="status">Checking API and database…</span>
+      <button id="retryConnectionBtn" class="connection-retry" type="button" onclick="checkBackendHealth()" hidden>Retry connection</button>
+    </div>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" onclick="toggleTheme()"><span class="theme-track" aria-hidden="true"></span>Dark mode</button>
   </div>
 </header>
 <div class="app">
@@ -691,6 +704,96 @@ const PARENTS = [
 ];
 
 /* ============================================================
+   BAHASA INDONESIA CONTENT
+   The business question card switches language without a reload.
+   English stays the source of truth in PARENTS; these maps hold
+   the Indonesian wording keyed by exercise id. Table names,
+   column names, SQL keywords, and literal status values are kept
+   as-is so the wording still matches the database.
+   ============================================================ */
+const QUESTION_ID = {
+  "ex-01-s1": "Profilkan kelima tabel sumber untuk melaporkan jumlah baris dan jumlah nilai NULL pada kolom kunci dalam satu result set menggunakan UNION ALL.",
+  "ex-01-s2": "Identifikasi semua kelompok email pelanggan yang duplikat, dinormalisasi dengan LOWER dan TRIM.",
+  "ex-01-s3": "Tampilkan distribusi kategori produk mentah untuk keperluan pembersihan, tanpa menormalisasi nilainya.",
+  "ex-01-s4": "Profilkan nilai yang hilang pada setiap kolom di kelima tabel sumber.",
+  "ex-02-s1": "Hitung record yatim pada seluruh 6 relasi foreign key: orders→customers, order_items→orders, order_items→products, reviews→orders, reviews→products, reviews→customers.",
+  "ex-02-s2": "Hitung order_items yang subtotal_idr-nya berbeda dari quantity × unit_price_idr; setiap NULL pada subtotal_idr, quantity, atau unit_price_idr dihitung sebagai ketidakcocokan.",
+  "ex-02-s3": "Pastikan orders.total_amount_idr sama dengan jumlah subtotal item dikurangi diskon, menggunakan CTE untuk mengagregasi item terlebih dahulu.",
+  "ex-02-s4": "Hitung ulasan yang pesanannya tidak berstatus 'delivered', karena dokumentasi menyatakan ulasan hanya mencakup pesanan yang sudah delivered.",
+  "ex-03-s1": "Hitung total pesanan valid, pendapatan valid, dan nilai pesanan rata-rata (AOV) hanya dari tabel orders.",
+  "ex-03-s2": "Hitung total unit terjual dan rata-rata unit per pesanan menggunakan CTE yang lebih dahulu mengagregasi order_items ke tingkat pesanan.",
+  "ex-04-s1": "Bangun tren penjualan bulanan yang menampilkan orders, revenue, units, dan AOV per bulan kalender, dengan perubahan persentase MoM berbasis LAG untuk revenue dan orders.",
+  "ex-04-s2": "Identifikasi bulan kalender dengan pendapatan valid tertinggi, lalu laporkan jumlah pesanan valid dan unit terjual pada bulan tersebut.",
+  "ex-05-s1": "Tampilkan jumlah pesanan valid, pendapatan, dan persentase kontribusi pendapatan untuk setiap provinsi pengiriman, menggunakan CROSS JOIN dengan CTE total pendapatan.",
+  "ex-05-s2": "Tampilkan 20 kota pengiriman teratas berdasarkan pendapatan pada pesanan valid, beserta konteks provinsinya.",
+  "ex-05-s3": "Tampilkan jumlah pesanan valid, pendapatan, dan AOV untuk setiap metode pembayaran.",
+  "ex-05-s4": "Tampilkan distribusi SELURUH pesanan (bukan hanya yang valid) berdasarkan status, beserta jumlah dan persentase bagiannya.",
+  "ex-05-s5": "Ukur kontribusi pendapatan dari pesanan valid berdasarkan kota dan provinsi pengiriman.",
+  "ex-06-s1": "Peringkatkan semua produk berdasarkan unit terjual dan berdasarkan pendapatan, lalu kembalikan gabungan 10 teratas menurut unit dan 10 teratas menurut pendapatan beserta detail produknya.",
+  "ex-07-s1": "Normalisasi kategori produk, lalu tampilkan revenue, units, dan jumlah pesanan untuk setiap kombinasi kategori ternormalisasi, sub-kategori, dan brand.",
+  "ex-07-s2": "Agregasi sampai tingkat kategori ternormalisasi saja, lalu tambahkan RANK berdasarkan revenue dan persentase kontribusi revenue menggunakan window function.",
+  "ex-07-s3": "Peringkatkan brand berdasarkan revenue lini produk dan unit terjual dari pesanan valid.",
+  "ex-08-s1": "Tandai setiap produk ke dalam kategori peluang berdasarkan stok saat ini dan penjualan valid yang teramati. Kecualikan baris 'Other'. Urutkan berdasarkan prioritas flag.",
+  "ex-08-s2": "Tandai produk dengan penjualan unit yang kuat namun stok saat ini rendah untuk ditinjau ketersediaan stoknya.",
+  "ex-09-s1": "Untuk setiap produk, tampilkan harga saat ini, rating, unit terjual, revenue, dan berikan flag product_signal berdasarkan ambang unit dan rating.",
+  "ex-09-s2": "Kelompokkan produk ke dalam empat rentang harga dan bandingkan rata-rata serta total unit terjual per rentang.",
+  "ex-09-s3": "Bandingkan penjualan produk antar rentang harga menggunakan harga daftar produk saat ini sebagai variabel pengelompokan.",
+  "ex-10-s1": "Hitung: total pelanggan yang membeli, rata-rata pesanan per pelanggan, rata-rata pendapatan per pelanggan, pembeli sekali versus pembeli berulang, dan persentase pembeli berulang.",
+  "ex-10-s2": "Peringkatkan pelanggan berdasarkan revenue dan berdasarkan jumlah pesanan secara terpisah, hitung skor gabungan (jumlah kedua peringkat), lalu kembalikan 25 teratas.",
+  "ex-10-s3": "Bandingkan revenue pesanan valid, volume pesanan, AOV, dan jumlah pelanggan yang membeli berdasarkan gender dan kelompok usia pelanggan.",
+  "ex-10-s4": "Identifikasi kota dan provinsi pada profil pelanggan yang terkait dengan aktivitas pembelian valid terbanyak.",
+  "ex-10-s5": "Peringkatkan pelanggan berdasarkan revenue valid dan jumlah pesanan, lalu tampilkan kontribusi setiap pelanggan terhadap revenue valid.",
+  "ex-11-s1": "Beri skor setiap pelanggan yang membeli pada Recency, Frequency, dan Monetary menggunakan kuartil NTILE(4), lalu tetapkan label segmen melalui logika CASE.",
+  "ex-12-s1": "Bangun tabel retensi kohort bulanan: untuk setiap bulan kohort, lacak berapa banyak pelanggan yang aktif pada setiap bulan pembelian berikutnya, dan hitung tingkat retensi sebagai % dari ukuran kohort.",
+  "ex-13-s1": "Ringkas performa per kode promo (dengan 'NO_PROMO' untuk pesanan tanpa kode): jumlah pesanan, revenue, AOV, total diskon, dan persentase bagian pesanan.",
+  "ex-13-s2": "Bandingkan dua kelompok — 'No promo' (promo_code NULL) versus 'Promo used' (tidak NULL) — dengan menampilkan orders, revenue, AOV, dan discount.",
+  "ex-13-s3": "Bandingkan volume pesanan valid dan revenue antara pesanan dengan dan tanpa kode promo per bulan.",
+  "ex-13-s4": "Bandingkan kode promo berdasarkan volume pemakaian dan AOV untuk mengidentifikasi kode yang sering dipakai namun nilai pesanannya relatif rendah.",
+  "ex-14-s1": "Tampilkan kategori produk mana yang paling banyak dibeli pada pesanan yang menggunakan kode promo, beserta units, item revenue, dan jumlah produk berbeda.",
+  "ex-14-s2": "Tampilkan 20 produk teratas berdasarkan unit terjual pada pesanan berpromo, beserta konteks revenue-nya.",
+  "ex-15-s1": "Tampilkan per kurir: total pesanan, pesanan dikembalikan, pesanan dibatalkan, % tingkat pengembalian, % tingkat pembatalan, dan rata-rata biaya pengiriman.",
+  "ex-15-s2": "Tampilkan tingkat pengembalian dan rata-rata biaya pengiriman per provinsi pengiriman, dengan ambang volume minimum 20 pesanan agar andal.",
+  "ex-15-s3": "Tampilkan tingkat pengembalian untuk kombinasi kurir × provinsi dengan minimal 10 pesanan, untuk mengidentifikasi area risiko operasional tertentu.",
+  "ex-15-s4": "Bandingkan distribusi status pesanan serta tingkat pembatalan dan pengembalian per kurir.",
+  "ex-15-s5": "Temukan tujuan pengiriman dengan volume pesanan yang berarti dan tingkat pengembalian yang relatif tinggi.",
+  "ex-16-s1": "Tampilkan distribusi rating ulasan dari 1 sampai 5 beserta jumlah dan persentase bagiannya dari total ulasan.",
+  "ex-16-s2": "Laporkan total ulasan, jumlah review_text yang kosong, persentase teks kosong, jumlah produk berbeda yang diulas, dan jumlah pelanggan berbeda yang mengulas.",
+  "ex-16-s3": "Tampilkan 20 ulasan dengan helpful_count tertinggi, termasuk teks ulasannya, untuk mengidentifikasi umpan balik pelanggan yang paling berdampak.",
+  "ex-16-s4": "Identifikasi produk dengan minimal 5 ulasan, diurutkan dari rata-rata rating terendah, untuk menandai produk yang perlu perhatian kualitas.",
+  "ex-16-s5": "Bandingkan rating dan volume ulasan antar kategori produk dan brand.",
+  "ex-17-s1": "Untuk produk yang memiliki ulasan, hitung metrik penjualan dan ulasan, peringkatkan pada kedua dimensi, lalu tandai kesenjangan penting: rating tinggi dengan penjualan rendah, atau rating lebih rendah dengan penjualan tinggi.",
+  "ex-18-s1": "Temukan 30 pasangan produk tanpa urutan yang paling sering muncul bersamaan dalam pesanan valid yang sama, menggunakan self-join dengan product_a < product_b untuk menghindari duplikasi.",
+  "ex-19-s1": "Bangun matriks segmen pelanggan (High-value repeat, Repeat, One-time) × kategori produk ternormalisasi, yang menampilkan customers, units, revenue, dan peringkat kategori di dalam segmen.",
+  "ex-20-s1": "Identifikasi produk dengan penjualan valid teramati namun stok saat ini nol atau rendah (≤20), diurutkan berdasarkan permintaan (units DESC) lalu urgensi (stock ASC).",
+  "ex-20-s2": "Identifikasi produk dengan stok saat ini tinggi (≥150) namun penjualan valid rendah atau tidak ada (≤5 unit), yang menandakan potensi modal tertahan.",
+  "ex-20-s3": "Identifikasi kombinasi kurir × provinsi dengan minimal 10 pesanan dan tingkat pengembalian tinggi, sebagai penanda area risiko operasional.",
+  "ex-20-s4": "Buat tabel bukti ringkas untuk mendukung tiga prioritas manajemen pada area inventaris, pengalaman pelanggan, dan operasional."
+};
+
+const CONTEXT_ID = {
+  "ex-01": "Sebelum melakukan analisis apa pun pada dataset Gayanara, Anda perlu memahami bentuk datanya: jumlah baris, nilai yang hilang, email duplikat, dan distribusi kategori. Ini adalah langkah pertama dalam setiap alur kerja pembersihan data.",
+  "ex-02": "Setelah memprofilkan nilai NULL dan duplikat, pastikan relasi antar tabel tetap utuh (tidak ada record yatim) dan perhitungan aritmetika pada order_items serta orders konsisten. Pemeriksaan ini memastikan data cukup tepercaya untuk analisis lanjutan.",
+  "ex-03": "Pertanyaan bisnis paling mendasar: berapa nilai penjualan kita, dari berapa banyak pesanan, dengan nilai pesanan rata-rata berapa, dan berapa unit terjual? Inilah KPI utama untuk toko Gayanara.",
+  "ex-04": "Memahami bagaimana penjualan bergerak dari bulan ke bulan sangat penting untuk mengenali pola musiman, mengidentifikasi pertumbuhan atau penurunan, serta merencanakan stok dan pemasaran.",
+  "ex-05": "Memahami dari mana penjualan berasal secara geografis dan metode pembayaran mana yang mendorong pendapatan membantu perencanaan logistik, pemasaran regional, dan optimasi payment gateway. Distribusi status pesanan memberi gambaran singkat tentang kesehatan operasional.",
+  "ex-06": "Mengidentifikasi produk terlaris adalah hal mendasar untuk perencanaan stok, fokus pemasaran, dan memahami apa yang menggerakkan bisnis. Latihan ini memeringkat produk berdasarkan unit maupun pendapatan untuk menemukan performa terbaik pada salah satu dimensi.",
+  "ex-07": "Penamaan kategori produk pada dataset tidak konsisten (misalnya 'Dress' versus 'dress', 'Jacket' versus 'Jaket'). Sebelum menganalisis performa, kategori harus dinormalisasi. Catatan: nilai seperti 'Jaket', 'Kaos', dan 'Kemeja' adalah nilai asli dataset berbahasa Indonesia yang dipertahankan demi akurasi.",
+  "ex-08": "Produk dengan penjualan tinggi namun stok rendah berisiko kehilangan pendapatan, sementara produk dengan stok tinggi tanpa penjualan menahan modal. Latihan ini menandai produk ke dalam kategori peluang berdasarkan stok saat ini dan penjualan yang teramati. Stok adalah snapshot, bukan riwayat inventaris.",
+  "ex-09": "Memahami hubungan antara harga tercatat sebuah produk, rating pelanggan, dan volume penjualannya membantu menyusun strategi harga. Ini adalah asosiasi deskriptif, bukan inferensi kausal. Catatan: products.price_idr adalah harga daftar saat ini; order_items.unit_price_idr adalah harga transaksi historis.",
+  "ex-10": "Memahami loyalitas pelanggan sangat penting untuk strategi retensi. Latihan ini mengukur berapa banyak pelanggan yang membeli, seberapa sering mereka kembali, dan mengidentifikasi pelanggan bernilai tertinggi dengan pendekatan peringkat gabungan.",
+  "ex-11": "RFM (Recency, Frequency, Monetary) adalah teknik segmentasi pelanggan yang klasik. Latihan ini membangun model RFM sederhana menggunakan skor kuartil NTILE dan memberi label segmen yang bermakna secara bisnis. Ambang batasnya adalah pilihan analitis, bukan aturan bisnis yang terdokumentasi.",
+  "ex-12": "Analisis kohort menunjukkan apakah pelanggan baru kembali membeli. Setiap pelanggan dikaitkan ke bulan pembelian valid pertamanya, lalu kita melacak berapa proporsi kohort tersebut yang membeli pada setiap bulan berikutnya.",
+  "ex-13": "Memahami promosi mana yang mendorong pesanan dan bagaimana pesanan berpromo dibandingkan dengan yang tanpa promo membantu mengoptimalkan strategi diskon. Ini data observasional — menunjukkan korelasi, bukan kenaikan kausal.",
+  "ex-14": "Mengetahui produk dan kategori mana yang paling sering dibeli dalam pesanan berpromo membantu menentukan item mana yang perlu ditonjolkan pada promosi berikutnya.",
+  "ex-15": "Kinerja logistik berdampak langsung pada kepuasan pelanggan. Durasi pengiriman tidak dihitung karena dataset tidak memuat timestamp pengiriman.",
+  "ex-16": "Ulasan pelanggan adalah sinyal langsung kualitas produk dan kepuasan. review_text yang kosong berarti tidak ada teks yang tersedia — bukan tanda sentimen negatif.",
+  "ex-17": "Produk dengan rating tinggi namun penjualan rendah mungkin kurang dipasarkan. Produk dengan penjualan kuat namun rating lebih rendah mungkin perlu perbaikan kualitas. Korelasi rating tidak membuktikan hubungan sebab-akibat.",
+  "ex-18": "Mengidentifikasi produk yang sering dibeli bersamaan dapat menjadi masukan strategi bundling atau rekomendasi 'sering dibeli bersamaan'. Ini adalah ko-okurensi, bukan bukti cross-selling kausal.",
+  "ex-19": "Memahami kategori produk mana yang sesuai dengan segmen pelanggan tertentu memungkinkan pemasaran tertarget dan perencanaan assortment. Ambang batas segmen adalah pilihan analitis.",
+  "ex-20": "Latihan puncak yang merangkum temuan menjadi sinyal yang dapat ditindaklanjuti bagi manajemen. Tiga tabel bukti: restock, dead stock, dan risiko logistik. Rekomendasi naratif hanya setelah meninjau hasil yang dieksekusi."
+};
+
+/* ============================================================
    DATA SCHEMA (verified against gayanara_sql_project/schema.sql
    and docs/gayanara_data_reference.md)
    Only the tables and columns relevant to each sub-exercise are
@@ -939,6 +1042,76 @@ for (const p of PARENTS) {
 const ALL_SUBS = Object.values(SUB_MAP);
 
 /* ============================================================
+   PREFERENCES: theme and business-question language
+   Both are interface preferences rather than learning progress, so
+   they live in their own storage keys and stay out of the exported
+   progress file (and out of the reset).
+   ============================================================ */
+const LANGUAGE_KEY = "gayanara-question-language";
+
+let questionLang = "en";
+try {
+  if (localStorage.getItem(LANGUAGE_KEY) === "id") questionLang = "id";
+} catch (e) { /* Browser storage can be unavailable; keep English. */ }
+
+function questionLanguageFor(sub) {
+  return questionLang === "id" && QUESTION_ID[sub.id] ? "id" : "en";
+}
+
+function questionText(sub) {
+  return questionLanguageFor(sub) === "id" ? QUESTION_ID[sub.id] : sub.question;
+}
+
+function contextLanguageFor(parent) {
+  return questionLang === "id" && CONTEXT_ID[parent.id] ? "id" : "en";
+}
+
+function contextText(parent) {
+  return contextLanguageFor(parent) === "id" ? CONTEXT_ID[parent.id] : parent.businessContext;
+}
+
+function questionLanguageOptions() {
+  return `<option value="en" lang="en"${questionLang === "en" ? " selected" : ""}>English</option>`
+    + `<option value="id" lang="id"${questionLang === "id" ? " selected" : ""}>Bahasa Indonesia</option>`;
+}
+
+/* Re-translate the question card in place so unsaved editor text survives. */
+function applyQuestionLanguage() {
+  const view = state.currentView;
+  const entry = SUB_MAP[view];
+  const parent = entry ? entry.parent : PARENTS.find(p => p.id === view);
+  const questionEl = document.getElementById("businessQuestion");
+  if (questionEl && entry) {
+    questionEl.textContent = questionText(entry.sub);
+    questionEl.lang = questionLanguageFor(entry.sub);
+  }
+  const contextEl = document.getElementById("businessContextText");
+  if (contextEl && parent) {
+    contextEl.textContent = contextText(parent);
+    contextEl.lang = contextLanguageFor(parent);
+  }
+}
+
+function onQuestionLanguageChange(value) {
+  questionLang = value === "id" ? "id" : "en";
+  try { localStorage.setItem(LANGUAGE_KEY, questionLang); } catch (e) { /* preference only */ }
+  applyQuestionLanguage();
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const btn = document.getElementById("themeToggle");
+  if (btn) btn.setAttribute("aria-pressed", String(dark));
+  try { localStorage.setItem(themeKey, document.documentElement.dataset.theme); } catch (e) { /* preference only */ }
+}
+
+function syncThemeToggle() {
+  const btn = document.getElementById("themeToggle");
+  if (btn) btn.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === "dark"));
+}
+
+/* ============================================================
    PERSISTENCE + MIGRATION
    ============================================================ */
 function loadState() {
@@ -1066,6 +1239,7 @@ function getFilteredSubs() {
       sub.id.toLowerCase().includes(q) ||
       sub.title.toLowerCase().includes(q) ||
       sub.question.toLowerCase().includes(q) ||
+      (QUESTION_ID[sub.id] || "").toLowerCase().includes(q) ||
       parent.title.toLowerCase().includes(q) ||
       parent.sourceFile.toLowerCase().includes(q) ||
       parent.concepts.some(c => c.toLowerCase().includes(q)) ||
@@ -1142,8 +1316,8 @@ function renderParent(parentId) {
         <h3>Sub-exercises</h3>
       </div>
       <div class="exercise-body">
-        <div class="section-title">Business Context</div>
-        <div class="business-context">${esc(p.businessContext)}</div>
+        <div class="section-title question-head"><span>Business Context</span><select id="questionLanguage" class="question-language" aria-label="Business context language" onchange="onQuestionLanguageChange(this.value)">${questionLanguageOptions()}</select></div>
+        <div class="business-context" id="businessContextText" lang="${contextLanguageFor(p)}">${esc(contextText(p))}</div>
         <div class="section-title">Learning Concepts</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">
           ${p.concepts.map(c=>`<span class="badge badge-status">${esc(c)}</span>`).join("")}
@@ -1191,9 +1365,10 @@ function renderSub(subId) {
       <div class="footer-actions"><button ${index===0?'disabled':''} onclick="navigateTo('${ALL_SUBS[index-1]?.sub.id || subId}')">Previous</button><button ${index===ALL_SUBS.length-1?'disabled':''} onclick="navigateTo('${ALL_SUBS[index+1]?.sub.id || subId}')">Next</button></div>
     </div>
     <section class="panel">
-      <h2>Business question</h2><p class="question-text">${esc(sub.question)}</p>
+      <div class="question-head"><h2>Business question</h2><select id="questionLanguage" class="question-language" aria-label="Business question language" onchange="onQuestionLanguageChange(this.value)">${questionLanguageOptions()}</select></div>
+      <p class="question-text" id="businessQuestion" lang="${questionLanguageFor(sub)}">${esc(questionText(sub))}</p>
       <div class="meta-grid"><div><strong>Required tables</strong><p>${tables.map(esc).join(", ")}</p></div><div><strong>Analytical grain</strong><p>${esc(sub.expectedOutput.grain)}</p></div><div><strong>Expected output</strong><p>${sub.expectedOutput.columns.map(esc).join(", ")}</p></div></div>
-      <details class="context-details"><summary>Business context and requirements</summary><p class="business-context">${esc(p.businessContext)}</p><ul class="requirements-list">${sub.requirements.map(r=>`<li>${esc(r)}</li>`).join("")}</ul><div class="muted small">Learning concepts: ${p.concepts.map(esc).join(", ")}</div><button class="btn" onclick="navigateTo('${p.id}')">View topic overview</button></details>
+      <details class="context-details"><summary>Business context and requirements</summary><p class="business-context" id="businessContextText" lang="${contextLanguageFor(p)}">${esc(contextText(p))}</p><ul class="requirements-list">${sub.requirements.map(r=>`<li>${esc(r)}</li>`).join("")}</ul><div class="muted small">Learning concepts: ${p.concepts.map(esc).join(", ")}</div><button class="btn" onclick="navigateTo('${p.id}')">View topic overview</button></details>
       <div class="metric-defs"><strong>Metric definitions &amp; rules:</strong> ${esc(sub.metricDefs)}</div>
       <div class="source-sql schema"><button class="source-sql-toggle" onclick="toggleSourceSql(this)" aria-expanded="false"><span>View Data Schema</span></button><div class="source-sql-content">${renderSchemaHtml(subId)}</div></div>
       <details class="expected-output"><summary>Expected output specification</summary><div class="table-wrap"><table class="expected-table"><thead><tr>${sub.expectedOutput.columns.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody><tr>${sub.expectedOutput.columns.map((c,i)=>`<td>${esc(sub.expectedOutput.columnNotes[i]||"Your query result")}</td>`).join("")}</tr></tbody></table></div><div class="expected-table-meta">Grain: ${esc(sub.expectedOutput.grain)} | Sort: ${esc(sub.expectedOutput.sortOrder)}<br>Schema-only specification. Run your query below to view actual database results.</div></details>
@@ -1477,7 +1652,7 @@ async function submitQuery(subId) {
         banner.className = "validation-banner visible error";
         banner.innerHTML = `<div class="vb-head"><span class="vb-icon">\u26A0</span> Execution Error</div>
           <div class="vb-detail">${esc(err.error || "PostgreSQL rejected your query.")}</div>` +
-          (err.detail ? `<div style="margin-top:6px;font-family:var(--font-mono);font-size:12px;color:#92400e;">${esc(err.detail)}</div>` : "");
+          (err.detail ? `<div class="vb-error-detail">${esc(err.detail)}</div>` : "");
         state.validation[subId] = { status: "error", message: err.error, at: new Date().toISOString(), query: sql };
         saveState();
         return; // handled — finally still resets the button
@@ -1903,6 +2078,7 @@ async function checkBackendHealth() {
 
 function init() {
   loadState();
+  syncThemeToggle();
   document.getElementById("filterCategory").insertAdjacentHTML("beforeend", CATEGORIES.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(""));
   navigateTo(state.currentView);
   checkBackendHealth();
